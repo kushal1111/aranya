@@ -58,6 +58,17 @@ Module._extensions[".js"] = function compileWithSharpStub(module, filename) {
           setup(esbuild) {
             esbuild.onResolve({ filter: /\\.node$/ }, (args) => ({ path: args.path, namespace: "native-addon-stub" }))
             esbuild.onLoad({ filter: /.*/, namespace: "native-addon-stub" }, () => ({ contents: "module.exports = {}", loader: "js" }))
+            esbuild.onResolve({ filter: /\\.external$/ }, (args) => {
+              const fs = require("fs")
+              const path = require("path")
+              const candidate = path.resolve(args.resolveDir, args.path + ".js")
+              if (fs.existsSync(candidate)) return { path: candidate }
+              const normalizedDir = args.resolveDir.replaceAll("\\\\", "/")
+              const nextRoot = normalizedDir.match(/\\/node_modules\\/next\\/(.*)$/)
+              if (!nextRoot) return
+              const fallback = path.resolve(process.cwd(), "node_modules/next", nextRoot[1], args.path + ".js")
+              if (fs.existsSync(fallback)) return { path: fallback }
+            })
           }
         }]
       };
